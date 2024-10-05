@@ -136,7 +136,7 @@ bool transpose_subr (MovementNDelegate move_func) {
 	move_func (1);
 
 	/* Save and delete 1st marked region. */
-	Estr es1 = Estr.of_empty (cur_bp.eol);
+	Estr es1 = Estr.of_empty ();
 	estr_append_region (es1);
 
 	funcall ("delete-region");
@@ -158,7 +158,7 @@ bool transpose_subr (MovementNDelegate move_func) {
 		m2 = Marker.point ();
 
 		/* Save and delete 2nd marked region. */
-		es2 = Estr.of_empty (cur_bp.eol);
+		es2 = Estr.of_empty ();
 		estr_append_region (es2);
 		funcall ("delete-region");
     }
@@ -916,7 +916,7 @@ and the rest lower case."""
 			/* If we are deleting to EOB, need to fudge extra line. */
 			bool at_eob = r.end == cur_bp.length && r.start > 0;
 			if (at_eob)
-				r.start = r.start - cur_bp.eol.length;
+				r.start = r.start - 1;
 
 			/* Delete any blank lines found. */
 			if (r.start < r.end)

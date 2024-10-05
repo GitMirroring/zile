@@ -381,7 +381,7 @@ as a regexp.  See the command `isearch-forward-regexp` for more information."""
 
 					Marker m = Marker.point ();
 					cur_bp.goto_offset (r.start);
-					cur_bp.replace_estr (find.length, ImmutableEstr.of (case_repl, case_repl.length, cur_bp.eol));
+					cur_bp.replace_estr (find.length, ImmutableEstr.of (case_repl, case_repl.length));
 					cur_bp.goto_offset (m.o);
 					m.unchain ();
 

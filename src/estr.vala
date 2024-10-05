@@ -1,6 +1,6 @@
 /* Dynamically-allocated strings with line ending encoding.
 
-   Copyright (c) 2011-2020 Free Software Foundation, Inc.
+   Copyright (c) 2011-2024 Free Software Foundation, Inc.
 
    This file is part of GNU Zile.
 
@@ -26,12 +26,6 @@ public class ImmutableEstr {
 	 */
 	public char *text { public get; protected set; } /* The string buffer. */
 	public size_t length { public get; protected set; } /* The length of the string. */
-	public string eol { public get; protected set; } /* EOL type. */
-
-	/* End-of-line types. */
-	public const string eol_lf = "\n";
-	public const string eol_crlf = "\r\n";
-	public const string eol_cr = "\r";
 
 	public static ImmutableEstr empty;
 	static construct {
@@ -41,11 +35,10 @@ public class ImmutableEstr {
 	/*
 	 * Make a new constant string from a counted C string.
 	 */
-	public static ImmutableEstr of (string text, size_t length, string eol=eol_lf) {
+	public static ImmutableEstr of (string text, size_t length) {
 		var es = new ImmutableEstr ();
 		es.text = text;
 		es.length = length;
-		es.eol = eol;
 		return es;
 	}
 
@@ -53,38 +46,26 @@ public class ImmutableEstr {
 		var es = new ImmutableEstr ();
 		es.text = text + pos;
 		es.length = length;
-		es.eol = eol;
 		return es;
 	}
 
 	public size_t prev_line (size_t o) {
 		size_t so = start_of_line (o);
-		return (so == 0) ? size_t.MAX : start_of_line (so - eol.length);
+		return (so == 0) ? size_t.MAX : start_of_line (so - 1);
 	}
 
 	public size_t next_line (size_t o) {
 		size_t eo = end_of_line (o);
-		return (eo == length) ? size_t.MAX : eo + eol.length;
-	}
-
-	char *memrmem (char *s, size_t slen, char *t, size_t tlen) {
-		if (slen >= tlen) {
-			size_t i = slen - tlen;
-			do
-				if (Posix.memcmp (s + i, t, tlen) == 0)
-					return s + i;
-			while (i-- != 0);
-		}
-		return null;
+		return (eo == length) ? size_t.MAX : eo + 1;
 	}
 
 	public size_t start_of_line (size_t o) {
-		char *prev = memrmem ((string) text, (ssize_t) o, eol, eol.length);
-		return prev != null ? prev - text + eol.length : 0;
+		char *prev = Gnu.memrchr ((string) text, '\n', (ssize_t) o);
+		return prev != null ? prev - text + 1 : 0;
 	}
 
 	public size_t end_of_line (size_t o) {
-		char *next = Gnu.memmem ((string) (text + o), (ssize_t) (length - o), eol, eol.length);
+		char *next = Posix.memchr ((string) (text + o), '\n', (ssize_t) (length - o));
 		return next != null ? (size_t) (next - text) : length;
 	}
 
@@ -93,18 +74,10 @@ public class ImmutableEstr {
 		char *next = null;
 		size_t lines = 0;
 		for (size_t len = length;
-			 (next = Gnu.memmem ((string) s, (ssize_t) len, eol, eol.length)) != null;
-			 len -= (size_t) (next - s) + eol.length, s = next + eol.length)
+			 (next = Posix.memchr ((string) s, '\n', (ssize_t) len)) != null;
+			 len -= (size_t) (next - s) + 1, s = next + 1)
 			lines++;
 		return lines;
-	}
-
-	/*
-	 * Return the length in bytes if the newlines were replaced with
-	 * `eol_type`.
-	 */
-	public size_t len_with_eol (string eol_type) {
-		return length + lines () * (eol_type.length - eol.length);
 	}
 }
 
@@ -118,12 +91,11 @@ public class Estr : ImmutableEstr {
 	/*
 	 * Allocate a new string with zero length.
 	 */
-	public static Estr of_empty (string eol=eol_lf) {
+	public static Estr of_empty () {
 		var es = new Estr ();
 		es.buf_size = ALLOCATION_CHUNK_SIZE;
 		es.length = 0;
 		es.text = malloc0 (es.buf_size + 1);
-		es.eol = eol;
 		return es;
 	}
 
@@ -154,63 +126,30 @@ public class Estr : ImmutableEstr {
 		text[length] = '\0';
 	}
 
-	/* Maximum number of EOLs to check before deciding type. */
-	public void set_eol_from_text () {
-		const int MAX_EOL_CHECK_COUNT = 3;
-		bool first_eol = true;
-		size_t total_eols = 0;
-		eol = eol_lf; /* Set default value */
-		for (size_t i = 0; i < length && total_eols < MAX_EOL_CHECK_COUNT; i++) {
-			char c = text[i];
-			if (c == '\n' || c == '\r') {
-				string this_eol_type;
-				total_eols++;
-				if (c == '\n')
-					this_eol_type = eol_lf;
-				else if (i == length - 1 || text[i + 1] != '\n')
-					this_eol_type = eol_cr;
-				else {
-					this_eol_type = eol_crlf;
-					i++;
-				}
-
-				if (first_eol) {
-					/* This is the first end-of-line. */
-					eol = this_eol_type;
-					first_eol = false;
-				} else if (eol != this_eol_type) {
-					/* This EOL is different from the last; arbitrarily choose LF. */
-					eol = eol_lf;
-					break;
-				}
-			}
-		}
-	}
-
 	/*
 	 * Overwrite characters starting at `pos', with the argument string.
 	 */
 	public void replace (size_t pos, ImmutableEstr src) {
 		char *s = src.text;
 		for (size_t len = src.length; len > 0;) {
-			char *next = Gnu.memmem ((string) s, (ssize_t) len, src.eol, src.eol.length);
+			char *next = Posix.memchr ((string) s, '\n', (ssize_t) len);
 			size_t line_len = next != null ? (size_t) (next - s) : len;
 			Memory.move (text + pos, s, line_len);
 			pos += line_len;
 			len -= line_len;
 			s = next;
 			if (len > 0) {
-				Memory.move (text + pos, eol, eol.length);
-				s += src.eol.length;
-				len -= src.eol.length;
-				pos += eol.length;
+				text[pos] = '\n';
+				s += 1;
+				len -= 1;
+				pos += 1;
 			}
 		}
 	}
 
 	public void cat (ImmutableEstr src) {
 		size_t oldlen = length;
-		insert (oldlen, src.len_with_eol (eol));
+		insert (oldlen, src.length);
 		replace (oldlen, src);
 	}
 
@@ -254,7 +193,6 @@ public class Estr : ImmutableEstr {
 		var es = new Estr ();
 		es.length = s.length;
 		es.text = (owned) s;
-		es.set_eol_from_text ();
 		return es;
 	}
 }

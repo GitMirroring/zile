@@ -105,13 +105,7 @@ static void draw_status_line (size_t line, Window wp) {
 	for (size_t i = 0; i < wp.ewidth; ++i)
 		term_addstr ("-");
 
-	string eol_type;
-	if (cur_bp.eol == ImmutableEstr.eol_cr)
-		eol_type = "(Mac)";
-	else if (cur_bp.eol == ImmutableEstr.eol_crlf)
-		eol_type = "(DOS)";
-	else
-		eol_type = ":";
+	string eol_type = ":";
 
 	term_move (line, 0);
 	size_t n = wp.bp.offset_to_line (wp.o ());

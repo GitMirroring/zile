@@ -26,7 +26,7 @@ void maybe_destroy_kill_ring () {
 
 void kill_ring_push (ImmutableEstr es) {
 	if (kill_ring_text == null)
-		kill_ring_text = Estr.of_empty (es.eol);
+		kill_ring_text = Estr.of_empty ();
 	kill_ring_text.cat (es);
 }
 

@@ -139,7 +139,7 @@ public class Buffer {
 		if (warn_if_readonly ())
 			return false;
 
-		size_t newlen = es.len_with_eol (eol);
+		size_t newlen = es.length;
 		undo_save_block (pt, del, newlen);
 
 		/* Adjust gap. */
@@ -179,7 +179,7 @@ public class Buffer {
 	}
 
 	public ImmutableEstr get_region (Region r) {
-		Estr es = Estr.of_empty (eol);
+		Estr es = Estr.of_empty ();
 		if (r.start < pt)
 			es.cat (text.substring (r.start, size_t.min (r.end, pt) - r.start));
 		if (r.end > pt) {
@@ -191,10 +191,6 @@ public class Buffer {
 
 
 	/* Buffer methods that don't know about the gap. */
-
-	public virtual unowned string eol {
-		get { return text.eol; }
-	}
 
 	public bool insert_estr (ImmutableEstr es) {
 		return replace_estr (0, es);
@@ -273,7 +269,7 @@ public class Buffer {
 			return false;
 
 		if (eolp ()) {
-			replace_estr (eol.length, ImmutableEstr.empty);
+			replace_estr (1, ImmutableEstr.empty);
 			thisflag |= Flags.NEED_RESYNC;
 		} else
 			replace_estr (1, ImmutableEstr.empty);
@@ -542,7 +538,7 @@ public class Buffer {
 				pt += dir;
 			else if (dir > 0 ? !eobp () : !bobp ()) {
 				thisflag |= Flags.NEED_RESYNC;
-				pt += dir * Posix.strlen (eol);
+				pt += dir;
 				if (dir > 0)
 					funcall ("beginning-of-line");
 				else
